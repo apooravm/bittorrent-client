@@ -14,8 +14,19 @@ type TorrentFileObj struct {
 }
 
 type TorrentDir struct {
-	Files   []TorrentFileObj
-	Dirname string
+	Files     []TorrentFileObj
+	Dirname   string
+	TotalSize int64
+}
+
+// Adds up sizes of all files
+func (td *TorrentDir) GetTotalFileSize() int64 {
+	var res int64 = 0
+	for _, v := range td.Files {
+		res += v.Length
+	}
+
+	return res
 }
 
 func IntToBits(n int, width int) []int {

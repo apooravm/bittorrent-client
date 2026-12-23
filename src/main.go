@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -34,7 +35,6 @@ var (
 	piece_length     int64
 	block_size       int = 16384
 	block_count      int
-	total_size       int64
 	torrent_dir      TorrentDir
 )
 
@@ -107,12 +107,31 @@ func main() {
 		})
 	}
 
-	fmt.Println("All files add up to", total_size)
+	torrent_dir.Dirname = res["info"].(bencodeparser.ParsedDict)["name"].(string)
+	torrent_dir.Files = torrent_files
+	torrent_dir.TotalSize = torrent_dir.GetTotalFileSize()
+
+	fmt.Println("All files add up to", torrent_dir.TotalSize)
 	fmt.Println("Piece length", piece_length)
 	fmt.Println("Total piece length (piece_length * piece_count) piece_count = len(piece_hashes)", piece_length*int64(len(piece_hashes)))
 
-	torrent_dir.Dirname = res["info"].(bencodeparser.ParsedDict)["name"].(string)
-	torrent_dir.Files = torrent_files
+	fmt.Println("Block size", block_size)
+	fmt.Println("Block count in a piece", float64(piece_length)/float64(block_size))
+
+	piece_count := float64(torrent_dir.TotalSize) / float64(piece_length)
+
+	fmt.Println("Piece count,", piece_count)
+	piece_count = math.Ceil(piece_count)
+	fmt.Println("Piece count,", piece_count)
+
+	piece_length_last := torrent_dir.TotalSize % piece_length
+	fmt.Println("Last piece size", piece_length_last)
+
+	fmt.Println("Block size", block_size)
+	fmt.Println("Block count in last piece", float64(piece_length_last)/float64(block_size))
+	fmt.Println("Block count in last piece (CEILED)", math.Ceil(float64(piece_length_last)/float64(block_size)))
+	block_size_last := piece_length_last % int64(block_size)
+	fmt.Println("Block size last", block_size_last)
 
 	torrent_file_raw, err = os.ReadFile(torrent_filename)
 	if err != nil {
@@ -263,29 +282,35 @@ func single_peer_handshake(peer_addr string) {
 				return
 			}
 
-			for piece_idx := range len(piece_hashes) {
+			fmt.Println("Downling only piece 159 (final)")
+			// for piece_idx := range len(piece_hashes) {
+			for range 1 {
+				piece_idx := 159
 				// reset deadline
 				p_conn.SetDeadline(time.Now().Add(120 * time.Second))
 
+				// thisPieceSize,
 				thisPieceSize := piece_length
 				curr_block_count := block_count
 
-				remainder := total_size % int64(piece_length)
+				remainder := torrent_dir.TotalSize % int64(piece_length)
 
 				if piece_idx == len(piece_hashes)-1 && remainder != 0 {
 					thisPieceSize = remainder
 					curr_block_count = int(thisPieceSize / int64(block_size))
 
 				}
+
+				fmt.Println("block count", curr_block_count)
 				lastBlockSize := thisPieceSize % int64(block_size)
 				if lastBlockSize != 0 {
-					curr_block_count += 1
+					// curr_block_count += 1
 				}
 
 				piece := make([]byte, thisPieceSize)
 
 				fmt.Printf("Downloading piece %v\n", piece_idx)
-				fmt.Printf("Starting transfer blocks %v - %v\n", piece_idx, curr_block_count)
+				fmt.Printf("Starting transfer piece %v, total blocks %v\n", piece_idx, curr_block_count)
 
 				for i := range curr_block_count {
 					begin := i * block_size
