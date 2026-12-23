@@ -28,7 +28,7 @@ var (
 	peers            []Peer
 	torrent_file_raw []byte
 	parsed_torrent   bencodeparser.ParsedData
-	torrent_filename = "example_ut.torrent"
+	torrent_filename = "tinylinux-15.0-Core.iso.torrent"
 	peerID           = []byte("-GO0001-123456789012")
 	state            GlobalState
 	piece_hashes     [][]byte
